@@ -1,4 +1,4 @@
-use std::{default, process::Command};
+use std::{iter::StepBy, path, process::Command};
 use ratatui::style::Style;
 
 pub struct Status {
@@ -15,6 +15,8 @@ impl StatusItem {
         match self.state {
             StatusState::Untracked => Style::new().dark_gray(),
             StatusState::Added => Style::new().green(),
+            StatusState::Modified => Style::new().blue(),
+            StatusState::Deleted => Style::new().red(),
             StatusState::Unknown => Style::new(),
         }
     }
@@ -23,7 +25,9 @@ impl StatusItem {
 pub enum StatusState {
     Unknown,
     Untracked,
-    Added
+    Added,
+    Deleted,
+    Modified,
 }
 
 pub fn status() -> Status {
@@ -48,14 +52,19 @@ pub fn status() -> Status {
         let y = chars[1];
         let path = line.split_at(3).1;
 
-        let state = get_state(x);
-        let item = StatusItem { state: state, path: path.to_string()};
-        
-        match get_state(x) {
-            StatusState::Added => staged.push(item),
-            StatusState::Untracked |
-            StatusState::Unknown => unstaged.push(item),
+        // Key for unstaged area
+        if y != ' ' {
+            let state = get_state(y);
+            let item = StatusItem { state: state, path: path.to_string()};
+            unstaged.push(item);
         }
+        
+        if x != ' ' && x != '?' {
+            let state = get_state(x);
+            let item = StatusItem { state: state, path: path.to_string()};
+            staged.push(item);
+        }
+        
     }
     Status { staged: staged, unstaged: unstaged }
 }
@@ -64,6 +73,27 @@ fn get_state(code: char) -> StatusState {
     match code {
         '?' => StatusState::Untracked,
         'A' => StatusState::Added,
+        'M' => StatusState::Modified,
+        'D' => StatusState::Deleted,
         _ => StatusState::Unknown,
     }
 }
+
+pub fn add(path: String) {
+    let output = Command::new("git")
+        .arg("add")
+        .arg(path)
+        .output()
+        .expect("Failed to execute command");
+}
+
+pub fn unstage(path: String) {
+    let output = Command::new("git")
+        .arg("restore")
+        .arg("--staged")
+        .arg(path)
+        .output()
+        .expect("Failed to execute command");
+    
+
+    }
